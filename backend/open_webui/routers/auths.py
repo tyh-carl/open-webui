@@ -1,5 +1,6 @@
 import asyncio
 import re
+import secrets
 import uuid
 import time
 import datetime
@@ -31,6 +32,7 @@ from open_webui.models.oauth_sessions import OAuthSessions
 
 from open_webui.constants import ERROR_MESSAGES, WEBHOOK_MESSAGES
 from open_webui.env import (
+    ENV,
     WEBUI_AUTH,
     WEBUI_AUTH_TRUSTED_EMAIL_HEADER,
     WEBUI_AUTH_TRUSTED_NAME_HEADER,
@@ -584,33 +586,28 @@ async def signin(
                 elif trusted_role:
                     log.warning(f'Ignoring invalid trusted role header value: {trusted_role}')
 
-    elif WEBUI_AUTH == False:
-        admin_email = 'admin@localhost'
-        admin_password = 'admin'
-
-        if Users.get_user_by_email(admin_email.lower(), db=db):
-            user = Auths.authenticate_user(
-                admin_email.lower(),
-                lambda pw: verify_password(admin_password, pw),
-                db=db,
+    elif not WEBUI_AUTH:
+        if (ENV or '').lower() == 'prod':
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=ERROR_MESSAGES.ACTION_PROHIBITED,
             )
-        else:
+
+        admin_email = 'admin@localhost'
+
+        if not Users.get_user_by_email(admin_email.lower(), db=db):
             if Users.has_users(db=db):
                 raise HTTPException(400, detail=ERROR_MESSAGES.EXISTING_USERS)
 
             await signup_handler(
                 request,
                 admin_email,
-                admin_password,
+                secrets.token_urlsafe(32),
                 'User',
                 db=db,
             )
 
-            user = Auths.authenticate_user(
-                admin_email.lower(),
-                lambda pw: verify_password(admin_password, pw),
-                db=db,
-            )
+        user = Auths.authenticate_user_by_email(admin_email.lower(), db=db)
     else:
         if signin_rate_limiter.is_limited(form_data.email.lower()):
             raise HTTPException(
