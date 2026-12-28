@@ -2561,9 +2561,15 @@ async def serve_cache_file(
     path: str,
     user=Depends(get_verified_user),
 ):
-    file_path = os.path.abspath(os.path.join(CACHE_DIR, path))
-    # prevent path traversal
-    if not file_path.startswith(os.path.abspath(CACHE_DIR)):
+    if '\x00' in path:
+        raise HTTPException(status_code=404, detail='File not found')
+
+    cache_dir = os.path.realpath(CACHE_DIR)
+    file_path = os.path.realpath(os.path.join(cache_dir, path.lstrip('/\\')))
+
+    # prevent path traversal and partial-prefix bypass
+    cache_dir_prefix = cache_dir.rstrip(os.sep) + os.sep
+    if not file_path.startswith(cache_dir_prefix) or os.path.commonpath([cache_dir, file_path]) != cache_dir:
         raise HTTPException(status_code=404, detail='File not found')
     if not os.path.isfile(file_path):
         raise HTTPException(status_code=404, detail='File not found')
