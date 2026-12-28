@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 import os
-import random
+import secrets
 import re
 import time
 from datetime import datetime
@@ -922,7 +922,7 @@ async def show_model_info(request: Request, form_data: ModelNameForm, user=Depen
             detail=ERROR_MESSAGES.MODEL_NOT_FOUND(model),
         )
 
-    url_idx = random.choice(models[model]['urls'])
+    url_idx = secrets.choice(models[model]['urls'])
 
     url = request.app.state.config.OLLAMA_BASE_URLS[url_idx]
     key = get_api_key(url_idx, url, request.app.state.config.OLLAMA_API_CONFIGS)
@@ -993,7 +993,7 @@ async def embed(
             models = request.app.state.OLLAMA_MODELS
 
         if model in models:
-            url_idx = random.choice(models[model]['urls'])
+            url_idx = secrets.choice(models[model]['urls'])
         else:
             raise HTTPException(
                 status_code=400,
@@ -1078,7 +1078,7 @@ async def embeddings(
             models = request.app.state.OLLAMA_MODELS
 
         if model in models:
-            url_idx = random.choice(models[model]['urls'])
+            url_idx = secrets.choice(models[model]['urls'])
         else:
             raise HTTPException(
                 status_code=400,
@@ -1165,7 +1165,7 @@ async def generate_completion(
 
         model = form_data.model
         if model in models:
-            url_idx = random.choice(models[model]['urls'])
+            url_idx = secrets.choice(models[model]['urls'])
         else:
             raise HTTPException(
                 status_code=400,
@@ -1228,7 +1228,7 @@ async def get_ollama_url(request: Request, model: str, url_idx: Optional[int] = 
                 status_code=400,
                 detail=ERROR_MESSAGES.MODEL_NOT_FOUND(model),
             )
-        url_idx = random.choice(models[model].get('urls', []))
+        url_idx = secrets.choice(models[model].get('urls', []))
     url = request.app.state.config.OLLAMA_BASE_URLS[url_idx]
     return url, url_idx
 

@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-import random
+import secrets
 import requests
 import aiohttp
 import urllib.parse
@@ -164,7 +164,7 @@ async def comfyui_create_image(model: str, payload: ComfyUICreateImageForm, clie
                 for node_id in node.node_ids:
                     workflow[node_id]['inputs'][node.key if node.key else 'steps'] = payload.steps
             elif node.type == 'seed':
-                seed = payload.seed if payload.seed else random.randint(0, 1125899906842624)
+                seed = payload.seed if payload.seed else secrets.randbelow(1125899906842625)
                 for node_id in node.node_ids:
                     workflow[node_id]['inputs'][node.key] = seed
         else:
@@ -243,7 +243,7 @@ async def comfyui_edit_image(model: str, payload: ComfyUIEditImageForm, client_i
                 for node_id in node.node_ids:
                     workflow[node_id]['inputs'][node.key if node.key else 'steps'] = payload.steps
             elif node.type == 'seed':
-                seed = payload.seed if payload.seed else random.randint(0, 1125899906842624)
+                seed = payload.seed if payload.seed else secrets.randbelow(1125899906842625)
                 for node_id in node.node_ids:
                     workflow[node_id]['inputs'][node.key] = seed
         else:

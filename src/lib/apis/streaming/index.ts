@@ -126,7 +126,9 @@ async function* streamLargeDeltasAsRandomChunks(
 			continue;
 		}
 		while (content != '') {
-			const chunkSize = Math.min(Math.floor(Math.random() * 3) + 1, content.length);
+			const randomBytes = new Uint32Array(1);
+			crypto.getRandomValues(randomBytes);
+			const chunkSize = Math.min((randomBytes[0] % 3) + 1, content.length);
 			const chunk = content.slice(0, chunkSize);
 			yield { done: false, value: chunk };
 			// Do not sleep if the tab is hidden

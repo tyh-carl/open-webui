@@ -275,7 +275,9 @@ class SimpleAwareness {
 
 	public constructor(public readonly doc: Y.Doc) {
 		// Yjs awareness expects clientID (not clientId) property
-		this.clientID = doc.clientID ? doc.clientID : Math.floor(Math.random() * 0xffffffff);
+		const randomId = new Uint32Array(1);
+		crypto.getRandomValues(randomId);
+		this.clientID = doc.clientID ? doc.clientID : randomId[0];
 		// Map from clientID (number) to state (object)
 		this._states = new Map(); // _states, not states; will make getStates() for compat
 		this._updateHandlers = [];

@@ -4,7 +4,7 @@ import sys
 
 from aiocache import cached
 from typing import Any, Optional
-import random
+import secrets
 import json
 
 import uuid
@@ -225,14 +225,14 @@ async def generate_chat_completion(
                 ]
 
             if isinstance(model_ids, list) and model_ids:
-                selected_model_id = random.choice(model_ids)
+                selected_model_id = secrets.choice(model_ids)
             else:
                 model_ids = [
                     available_model['id']
                     for available_model in list(request.app.state.MODELS.values())
                     if available_model.get('owned_by') != 'arena'
                 ]
-                selected_model_id = random.choice(model_ids)
+                selected_model_id = secrets.choice(model_ids)
 
             form_data['model'] = selected_model_id
 
