@@ -188,15 +188,13 @@ EXPOSE 8080
 
 HEALTHCHECK CMD curl --silent --fail http://localhost:${PORT:-8080}/health | jq -ne 'input.status == true' || exit 1
 
-# Minimal, atomic permission hardening for OpenShift (arbitrary UID):
+# Minimal permission hardening for OpenShift (arbitrary UID) without SGID or world permissions:
 # - Group 0 owns /app and /root
-# - Directories are group-writable and have SGID so new files inherit GID 0
+# - Directories/files are group-accessible and inaccessible to others
 RUN if [ "$USE_PERMISSION_HARDENING" = "true" ]; then \
     set -eux; \
     chgrp -R 0 /app /root || true; \
-    chmod -R g+rwX /app /root || true; \
-    find /app -type d -exec chmod g+s {} + || true; \
-    find /root -type d -exec chmod g+s {} + || true; \
+    chmod -R g+rwX,o-rwx /app /root || true; \
     fi
 
 USER $UID:$GID
