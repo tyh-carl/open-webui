@@ -36,7 +36,7 @@ WORKDIR /app
 RUN apk add --no-cache git
 
 COPY package.json package-lock.json ./
-RUN npm ci --force
+RUN npm ci --force --ignore-scripts
 
 COPY svelte.config.js vite.config.ts tsconfig.json tailwind.config.js postcss.config.js CHANGELOG.md ./
 COPY src ./src
