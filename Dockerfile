@@ -38,7 +38,10 @@ RUN apk add --no-cache git
 COPY package.json package-lock.json ./
 RUN npm ci --force
 
-COPY . .
+COPY svelte.config.js vite.config.ts tsconfig.json tailwind.config.js postcss.config.js CHANGELOG.md ./
+COPY src ./src
+COPY static ./static
+COPY scripts ./scripts
 ENV APP_BUILD_HASH=${BUILD_HASH}
 RUN npm run build
 
