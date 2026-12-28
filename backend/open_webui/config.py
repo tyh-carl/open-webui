@@ -996,9 +996,9 @@ if ENV == 'prod':
             # with the docker build arg USE_OLLAMA=true (--build-arg="USE_OLLAMA=true") this only works with http://localhost:11434
             OLLAMA_BASE_URL = 'http://localhost:11434'
         else:
-            OLLAMA_BASE_URL = 'http://host.docker.internal:11434'
+            OLLAMA_BASE_URL = 'https://host.docker.internal:11434'
     elif K8S_FLAG:
-        OLLAMA_BASE_URL = 'http://ollama-service.open-webui.svc.cluster.local:11434'
+        OLLAMA_BASE_URL = 'https://ollama-service.open-webui.svc.cluster.local:11434'
 
 
 def _resolve_ollama_base_url(url: str) -> str:
@@ -2655,13 +2655,13 @@ EXTERNAL_DOCUMENT_LOADER_API_KEY = PersistentConfig(
 TIKA_SERVER_URL = PersistentConfig(
     'TIKA_SERVER_URL',
     'rag.tika_server_url',
-    os.getenv('TIKA_SERVER_URL', 'http://tika:9998'),  # Default for sidecar deployment
+    os.getenv('TIKA_SERVER_URL', 'https://tika:9998'),  # Default for sidecar deployment
 )
 
 DOCLING_SERVER_URL = PersistentConfig(
     'DOCLING_SERVER_URL',
     'rag.docling_server_url',
-    os.getenv('DOCLING_SERVER_URL', 'http://docling:5001'),
+    os.getenv('DOCLING_SERVER_URL', 'https://docling:5001'),
 )
 
 DOCLING_API_KEY = PersistentConfig(
