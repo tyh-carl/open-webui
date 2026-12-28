@@ -46,6 +46,7 @@ from open_webui.env import (
     AIOHTTP_CLIENT_SESSION_SSL,
 )
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import RedirectResponse, Response, JSONResponse
 from open_webui.config import (
     OPENID_PROVIDER_URL,
@@ -187,9 +188,35 @@ async def get_session_user(
                 detail=ERROR_MESSAGES.INVALID_TOKEN,
             )
 
+    user_permissions = get_permissions(user.id, request.app.state.config.USER_PERMISSIONS, db=db)
+
+    json_response = JSONResponse(
+        content=jsonable_encoder(
+            {
+                'token': token,
+                'token_type': 'Bearer',
+                'expires_at': expires_at,
+                'id': user.id,
+                'email': user.email,
+                'name': user.name,
+                'role': user.role,
+                'profile_image_url': user.profile_image_url,
+                'bio': user.bio,
+                'gender': user.gender,
+                'date_of_birth': user.date_of_birth,
+                'status_emoji': user.status_emoji,
+                'status_message': user.status_message,
+                'status_expires_at': user.status_expires_at,
+                'permissions': user_permissions,
+            }
+        ),
+        media_type='application/json',
+    )
+
+    if data:
         # Set the cookie token
         max_age = int(expires_at - time.time()) if expires_at else None
-        response.set_cookie(
+        json_response.set_cookie(
             key='token',
             value=token,
             expires=(datetime.datetime.fromtimestamp(expires_at, datetime.timezone.utc) if expires_at else None),
@@ -199,25 +226,7 @@ async def get_session_user(
             **({'max_age': max_age} if max_age is not None else {}),
         )
 
-    user_permissions = get_permissions(user.id, request.app.state.config.USER_PERMISSIONS, db=db)
-
-    return {
-        'token': token,
-        'token_type': 'Bearer',
-        'expires_at': expires_at,
-        'id': user.id,
-        'email': user.email,
-        'name': user.name,
-        'role': user.role,
-        'profile_image_url': user.profile_image_url,
-        'bio': user.bio,
-        'gender': user.gender,
-        'date_of_birth': user.date_of_birth,
-        'status_emoji': user.status_emoji,
-        'status_message': user.status_message,
-        'status_expires_at': user.status_expires_at,
-        'permissions': user_permissions,
-    }
+    return json_response
 
 
 ############################

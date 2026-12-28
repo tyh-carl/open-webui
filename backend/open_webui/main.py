@@ -1977,7 +1977,7 @@ async def chat_action(request: Request, action_id: str, form_data: dict, user=De
 async def stop_task_endpoint(request: Request, task_id: str, user=Depends(get_verified_user)):
     try:
         result = await stop_task(request.app.state.redis, task_id)
-        return result
+        return JSONResponse(content=result, media_type='application/json')
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 

@@ -25,6 +25,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 import tiktoken
 
@@ -1684,12 +1685,15 @@ def process_file(
             if request.app.state.config.BYPASS_EMBEDDING_AND_RETRIEVAL:
                 Files.update_file_data_by_id(file.id, {'status': 'completed'}, db=db)
                 Files.update_file_hash_by_id(file.id, hash, db=db)
-                return {
-                    'status': True,
-                    'collection_name': None,
-                    'filename': file.filename,
-                    'content': text_content,
-                }
+                return JSONResponse(
+                    content={
+                        'status': True,
+                        'collection_name': None,
+                        'filename': file.filename,
+                        'content': text_content,
+                    },
+                    media_type='application/json',
+                )
             else:
                 try:
                     # Commit any pending changes before the slow embedding step.
@@ -1730,12 +1734,15 @@ def process_file(
                             )
                             Files.update_file_hash_by_id(file.id, hash, db=session)
 
-                            return {
-                                'status': True,
-                                'collection_name': collection_name,
-                                'filename': file.filename,
-                                'content': text_content,
-                            }
+                            return JSONResponse(
+                                content={
+                                    'status': True,
+                                    'collection_name': collection_name,
+                                    'filename': file.filename,
+                                    'content': text_content,
+                                },
+                                media_type='application/json',
+                            )
                     else:
                         raise Exception('Error saving document to vector database')
                 except Exception as e:
@@ -1795,11 +1802,14 @@ async def process_text(
 
     result = await run_in_threadpool(save_docs_to_vector_db, request, docs, collection_name, user=user)
     if result:
-        return {
-            'status': True,
-            'collection_name': collection_name,
-            'content': text_content,
-        }
+        return JSONResponse(
+            content={
+                'status': True,
+                'collection_name': collection_name,
+                'content': text_content,
+            },
+            media_type='application/json',
+        )
     else:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -1838,20 +1848,23 @@ async def process_web(
             else:
                 collection_name = None
 
-            return {
-                'status': True,
-                'collection_name': collection_name,
-                'filename': form_data.url,
-                'file': {
-                    'data': {
-                        'content': content,
-                    },
-                    'meta': {
-                        'name': form_data.url,
-                        'source': form_data.url,
+            return JSONResponse(
+                content={
+                    'status': True,
+                    'collection_name': collection_name,
+                    'filename': form_data.url,
+                    'file': {
+                        'data': {
+                            'content': content,
+                        },
+                        'meta': {
+                            'name': form_data.url,
+                            'source': form_data.url,
+                        },
                     },
                 },
-            }
+                media_type='application/json',
+            )
         else:
             return {
                 'status': True,

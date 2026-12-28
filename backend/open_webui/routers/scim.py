@@ -432,30 +432,35 @@ async def get_service_provider_config():
 @router.get('/ResourceTypes')
 async def get_resource_types(request: Request):
     """Get SCIM Resource Types"""
-    return [
-        {
-            'schemas': ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'],
-            'id': 'User',
-            'name': 'User',
-            'endpoint': '/Users',
-            'schema': SCIM_USER_SCHEMA,
-            'meta': {
-                'location': f'{request.base_url}api/v1/scim/v2/ResourceTypes/User',
-                'resourceType': 'ResourceType',
+    base_url = str(request.app.state.config.WEBUI_URL or '').rstrip('/')
+    prefix = f'{base_url}/' if base_url else '/'
+    return JSONResponse(
+        content=[
+            {
+                'schemas': ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'],
+                'id': 'User',
+                'name': 'User',
+                'endpoint': '/Users',
+                'schema': SCIM_USER_SCHEMA,
+                'meta': {
+                    'location': f'{prefix}api/v1/scim/v2/ResourceTypes/User',
+                    'resourceType': 'ResourceType',
+                },
             },
-        },
-        {
-            'schemas': ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'],
-            'id': 'Group',
-            'name': 'Group',
-            'endpoint': '/Groups',
-            'schema': SCIM_GROUP_SCHEMA,
-            'meta': {
-                'location': f'{request.base_url}api/v1/scim/v2/ResourceTypes/Group',
-                'resourceType': 'ResourceType',
+            {
+                'schemas': ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'],
+                'id': 'Group',
+                'name': 'Group',
+                'endpoint': '/Groups',
+                'schema': SCIM_GROUP_SCHEMA,
+                'meta': {
+                    'location': f'{prefix}api/v1/scim/v2/ResourceTypes/Group',
+                    'resourceType': 'ResourceType',
+                },
             },
-        },
-    ]
+        ],
+        media_type='application/json',
+    )
 
 
 # SCIM Schemas
