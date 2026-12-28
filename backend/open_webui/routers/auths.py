@@ -85,7 +85,7 @@ from open_webui.utils.rate_limit import RateLimiter
 
 from typing import Optional, List
 
-from ssl import CERT_NONE, CERT_REQUIRED, PROTOCOL_TLS
+from ssl import CERT_NONE, CERT_REQUIRED, PROTOCOL_TLSv1_2
 
 from ldap3 import Server, Connection, NONE, Tls
 from ldap3.utils.conv import escape_filter_chars
@@ -346,12 +346,12 @@ async def ldap_auth(
     LDAP_USE_TLS = request.app.state.config.LDAP_USE_TLS
     LDAP_CA_CERT_FILE = request.app.state.config.LDAP_CA_CERT_FILE
     LDAP_VALIDATE_CERT = CERT_REQUIRED if request.app.state.config.LDAP_VALIDATE_CERT else CERT_NONE
-    LDAP_CIPHERS = request.app.state.config.LDAP_CIPHERS if request.app.state.config.LDAP_CIPHERS else 'ALL'
+    LDAP_CIPHERS = request.app.state.config.LDAP_CIPHERS if request.app.state.config.LDAP_CIPHERS else None
 
     try:
         tls = Tls(
             validate=LDAP_VALIDATE_CERT,
-            version=PROTOCOL_TLS,
+            version=PROTOCOL_TLSv1_2,
             ca_certs_file=LDAP_CA_CERT_FILE,
             ciphers=LDAP_CIPHERS,
         )
