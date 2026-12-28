@@ -551,6 +551,7 @@ from open_webui.utils.oauth import (
     OAuthClientInformationFull,
 )
 from open_webui.utils.security_headers import SecurityHeadersMiddleware
+from open_webui.utils.sanitize import sanitize_for_log
 from open_webui.utils.redis import get_redis_connection
 
 from open_webui.tasks import (
@@ -2317,7 +2318,10 @@ async def register_client(request, client_id: str) -> bool:
                 break
 
     if connection is None or connection_idx is None:
-        log.warning(f'Unable to locate MCP tool server configuration for client {client_id} during re-registration')
+        log.warning(
+            'Unable to locate MCP tool server configuration for client %s during re-registration',
+            sanitize_for_log(client_id),
+        )
         return False
 
     server_url = connection.get('url')

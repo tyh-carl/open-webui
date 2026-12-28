@@ -55,3 +55,12 @@ def sanitize_code(code: str) -> str:
     code = strip_ansi_codes(code)
     code = strip_markdown_code_fences(code)
     return code
+
+
+_LOG_CONTROL_CHARS_RE = re.compile(r'[\x00-\x1f\x7f]')
+
+
+def sanitize_for_log(value: object) -> str:
+    """Sanitize untrusted values before writing them to logs to prevent log injection (CR/LF and control chars)."""
+    text = str(value).replace('\r', ' ').replace('\n', ' ')
+    return _LOG_CONTROL_CHARS_RE.sub('_', text)

@@ -30,6 +30,7 @@ from typing import Optional
 from open_webui.models.auths import Auths
 from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.models.users import Users
+from open_webui.utils.sanitize import sanitize_for_log
 
 
 from open_webui.models.groups import Groups, GroupModel, GroupUpdateForm, GroupForm
@@ -703,17 +704,28 @@ class OAuthClientManager:
             # Get the OAuth session
             session = OAuthSessions.get_session_by_provider_and_user_id(client_id, user_id)
             if not session:
-                log.warning(f'No OAuth session found for user {user_id}, client_id {client_id}')
+                log.warning(
+                    'No OAuth session found for user %s, client_id %s',
+                    sanitize_for_log(user_id),
+                    sanitize_for_log(client_id),
+                )
                 return None
 
             if force_refresh or datetime.now() + timedelta(minutes=5) >= datetime.fromtimestamp(session.expires_at):
-                log.debug(f'Token refresh needed for user {user_id}, client_id {session.provider}')
+                log.debug(
+                    'Token refresh needed for user %s, client_id %s',
+                    sanitize_for_log(user_id),
+                    sanitize_for_log(session.provider),
+                )
                 refreshed_token = await self._refresh_token(session)
                 if refreshed_token:
                     return refreshed_token
                 else:
                     log.warning(
-                        f'Token refresh failed for user {user_id}, client_id {session.provider}, deleting session {session.id}'
+                        'Token refresh failed for user %s, client_id %s, deleting session %s',
+                        sanitize_for_log(user_id),
+                        sanitize_for_log(session.provider),
+                        sanitize_for_log(session.id),
                     )
                     OAuthSessions.delete_session_by_id(session.id)
                     return None
@@ -907,9 +919,9 @@ class OAuthClientManager:
             error_message = _build_oauth_callback_error_message(e)
             log.warning(
                 'OAuth callback error for user_id=%s client_id=%s: %s',
-                user_id,
-                client_id,
-                error_message,
+                sanitize_for_log(user_id),
+                sanitize_for_log(client_id),
+                sanitize_for_log(error_message),
                 exc_info=True,
             )
 
@@ -968,17 +980,28 @@ class OAuthManager:
             # Get the OAuth session
             session = OAuthSessions.get_session_by_id_and_user_id(session_id, user_id)
             if not session:
-                log.warning(f'No OAuth session found for user {user_id}, session {session_id}')
+                log.warning(
+                    'No OAuth session found for user %s, session %s',
+                    sanitize_for_log(user_id),
+                    sanitize_for_log(session_id),
+                )
                 return None
 
             if force_refresh or datetime.now() + timedelta(minutes=5) >= datetime.fromtimestamp(session.expires_at):
-                log.debug(f'Token refresh needed for user {user_id}, provider {session.provider}')
+                log.debug(
+                    'Token refresh needed for user %s, provider %s',
+                    sanitize_for_log(user_id),
+                    sanitize_for_log(session.provider),
+                )
                 refreshed_token = await self._refresh_token(session)
                 if refreshed_token:
                     return refreshed_token
                 else:
                     log.warning(
-                        f'Token refresh failed for user {user_id}, provider {session.provider}, deleting session {session.id}'
+                        'Token refresh failed for user %s, provider %s, deleting session %s',
+                        sanitize_for_log(user_id),
+                        sanitize_for_log(session.provider),
+                        sanitize_for_log(session.id),
                     )
                     OAuthSessions.delete_session_by_id(session.id)
 
@@ -1394,8 +1417,8 @@ class OAuthManager:
                 detailed_error = _build_oauth_callback_error_message(e)
                 log.warning(
                     'OAuth callback error during authorize_access_token for provider %s: %s',
-                    provider,
-                    detailed_error,
+                    sanitize_for_log(provider),
+                    sanitize_for_log(detailed_error),
                     exc_info=True,
                 )
                 raise HTTPException(400, detail=ERROR_MESSAGES.INVALID_CRED)

@@ -51,6 +51,7 @@ from open_webui.storage.provider import Storage
 from open_webui.config import BYPASS_ADMIN_ACCESS_CONTROL
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.misc import strict_match_mime_type
+from open_webui.utils.sanitize import sanitize_for_log
 from pydantic import BaseModel
 
 log = logging.getLogger(__name__)
@@ -567,7 +568,12 @@ def update_file_data_content_by_id(
                     db=db,
                 )
             except Exception as e:
-                log.warning(f'Failed to update knowledge {knowledge.id} after content change for file {id}: {e}')
+                log.warning(
+                    'Failed to update knowledge %s after content change for file %s: %s',
+                    sanitize_for_log(knowledge.id),
+                    sanitize_for_log(id),
+                    sanitize_for_log(e),
+                )
 
         return {'content': file.data.get('content', '')}
     else:
