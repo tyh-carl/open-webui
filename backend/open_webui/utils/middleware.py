@@ -142,7 +142,6 @@ from open_webui.env import (
 from open_webui.utils.headers import include_user_info_headers
 from open_webui.constants import TASKS
 
-logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
 
 

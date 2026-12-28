@@ -107,12 +107,13 @@ LOG_FORMAT = os.environ.get('LOG_FORMAT', '').lower()
 
 GLOBAL_LOG_LEVEL = os.environ.get('GLOBAL_LOG_LEVEL', '').upper()
 if GLOBAL_LOG_LEVEL in logging.getLevelNamesMapping():
+    _handler = logging.StreamHandler(sys.stdout)
     if LOG_FORMAT == 'json':
-        _handler = logging.StreamHandler(sys.stdout)
         _handler.setFormatter(JSONFormatter())
-        logging.basicConfig(handlers=[_handler], level=GLOBAL_LOG_LEVEL, force=True)
-    else:
-        logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL, force=True)
+    _root_logger = logging.getLogger()
+    _root_logger.handlers.clear()
+    _root_logger.addHandler(_handler)
+    _root_logger.setLevel(GLOBAL_LOG_LEVEL)
 else:
     GLOBAL_LOG_LEVEL = 'INFO'
 

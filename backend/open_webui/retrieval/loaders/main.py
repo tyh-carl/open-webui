@@ -26,7 +26,6 @@ from open_webui.retrieval.loaders.mineru import MinerULoader
 
 from open_webui.env import GLOBAL_LOG_LEVEL, REQUESTS_VERIFY
 
-logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
 
 known_source_ext = [

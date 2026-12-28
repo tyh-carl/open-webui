@@ -177,7 +177,10 @@ def start_logger():
         except Exception as e:
             logger.error(f'Failed to initialize audit log file handler: {str(e)}')
 
-    logging.basicConfig(handlers=[InterceptHandler()], level=GLOBAL_LOG_LEVEL, force=True)
+    root_logger = logging.getLogger()
+    root_logger.handlers.clear()
+    root_logger.addHandler(InterceptHandler())
+    root_logger.setLevel(GLOBAL_LOG_LEVEL)
 
     for uvicorn_logger_name in ['uvicorn', 'uvicorn.error']:
         uvicorn_logger = logging.getLogger(uvicorn_logger_name)

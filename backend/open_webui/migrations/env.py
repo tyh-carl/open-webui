@@ -1,5 +1,4 @@
 import logging
-from logging.config import fileConfig
 
 from alembic import context
 from open_webui.models.auths import Auth
@@ -10,16 +9,11 @@ from sqlalchemy import engine_from_config, pool, create_engine
 # access to the values within the .ini file in use.
 config = context.config
 
-# Interpret the config file for Python logging.
-# This line sets up loggers basically.
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name, disable_existing_loggers=False)
-
-# Re-apply JSON formatter after fileConfig replaces handlers.
+# Logging is centrally configured by open_webui.env / open_webui.utils.logger.
 if LOG_FORMAT == 'json':
     from open_webui.env import JSONFormatter
 
-    for handler in logging.root.handlers:
+    for handler in logging.getLogger().handlers:
         handler.setFormatter(JSONFormatter())
 
 # add your model's MetaData object here

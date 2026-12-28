@@ -11,7 +11,6 @@ from contextlib import asynccontextmanager
 from langchain_core.documents import Document
 from open_webui.env import GLOBAL_LOG_LEVEL
 
-logging.basicConfig(stream=sys.stdout, level=GLOBAL_LOG_LEVEL)
 log = logging.getLogger(__name__)
 
 
