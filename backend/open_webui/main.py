@@ -2058,7 +2058,7 @@ async def get_app_config(request: Request):
         **({'onboarding': True} if onboarding else {}),
         'status': True,
         'name': app.state.WEBUI_NAME,
-        'version': VERSION,
+        **({'version': VERSION} if (user is not None and user.role == 'admin') else {}),
         'default_locale': str(DEFAULT_LOCALE),
         'oauth': {'providers': {name: config.get('name', name) for name, config in OAUTH_PROVIDERS.items()}},
         'features': {
@@ -2208,14 +2208,15 @@ async def update_webhook_url(form_data: UrlForm, user=Depends(get_admin_user)):
 
 @app.get('/api/version')
 async def get_app_version():
+    # Return an opaque deployment identifier rather than product version to support reload detection
     return {
-        'version': VERSION,
+        'version': DEPLOYMENT_ID or INSTANCE_ID,
         'deployment_id': DEPLOYMENT_ID,
     }
 
 
 @app.get('/api/version/updates')
-async def get_app_latest_release_version(user=Depends(get_verified_user)):
+async def get_app_latest_release_version(user=Depends(get_admin_user)):
     if not ENABLE_VERSION_UPDATE_CHECK:
         log.debug(f'Version update check is disabled, returning current version as latest version')
         return {'current': VERSION, 'latest': VERSION}
@@ -2237,7 +2238,7 @@ async def get_app_latest_release_version(user=Depends(get_verified_user)):
 
 
 @app.get('/api/changelog')
-async def get_app_changelog():
+async def get_app_changelog(user=Depends(get_admin_user)):
     return {key: CHANGELOG[key] for idx, key in enumerate(CHANGELOG) if idx < 5}
 
 

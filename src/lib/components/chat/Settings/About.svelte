@@ -2,7 +2,7 @@
 	import { getVersionUpdates } from '$lib/apis';
 	import { getOllamaVersion } from '$lib/apis/ollama';
 	import { WEBUI_BUILD_HASH, WEBUI_VERSION } from '$lib/constants';
-	import { WEBUI_NAME, config, showChangelog } from '$lib/stores';
+	import { WEBUI_NAME, config, showChangelog, user } from '$lib/stores';
 	import { compareVersion } from '$lib/utils';
 	import { onMount, getContext } from 'svelte';
 
@@ -34,68 +34,72 @@
 	};
 
 	onMount(async () => {
-		ollamaVersion = await getOllamaVersion(localStorage.token).catch((error) => {
-			return '';
-		});
+		if ($user?.role === 'admin') {
+			ollamaVersion = await getOllamaVersion(localStorage.token).catch((error) => {
+				return '';
+			});
 
-		if ($config?.features?.enable_version_update_check) {
-			checkForVersionUpdates();
+			if ($config?.features?.enable_version_update_check) {
+				checkForVersionUpdates();
+			}
 		}
 	});
 </script>
 
 <div id="tab-about" class="flex flex-col h-full justify-between space-y-3 text-sm mb-6">
 	<div class=" space-y-3 overflow-y-scroll max-h-[28rem] md:max-h-full">
-		<div>
-			<div class=" mb-2.5 text-sm font-medium flex space-x-2 items-center">
-				<div>
-					{$WEBUI_NAME}
-					{$i18n.t('Version')}
+		{#if $user?.role === 'admin'}
+			<div>
+				<div class=" mb-2.5 text-sm font-medium flex space-x-2 items-center">
+					<div>
+						{$WEBUI_NAME}
+						{$i18n.t('Version')}
+					</div>
 				</div>
-			</div>
-			<div class="flex w-full justify-between items-center">
-				<div class="flex flex-col text-xs text-gray-700 dark:text-gray-200">
-					<div class="flex gap-1">
-						<Tooltip content={WEBUI_BUILD_HASH}>
-							v{WEBUI_VERSION}
-						</Tooltip>
+				<div class="flex w-full justify-between items-center">
+					<div class="flex flex-col text-xs text-gray-700 dark:text-gray-200">
+						<div class="flex gap-1">
+							<Tooltip content={WEBUI_BUILD_HASH}>
+								v{$config?.version || WEBUI_VERSION}
+							</Tooltip>
 
-						{#if $config?.features?.enable_version_update_check}
-							<a
-								href="https://github.com/open-webui/open-webui/releases/tag/v{version.latest}"
-								target="_blank"
-							>
-								{updateAvailable === null
-									? $i18n.t('Checking for updates...')
-									: updateAvailable
-										? `(v${version.latest} ${$i18n.t('available!')})`
-										: $i18n.t('(latest)')}
-							</a>
-						{/if}
+							{#if $config?.features?.enable_version_update_check}
+								<a
+									href="https://github.com/open-webui/open-webui/releases/tag/v{version.latest}"
+									target="_blank"
+								>
+									{updateAvailable === null
+										? $i18n.t('Checking for updates...')
+										: updateAvailable
+											? `(v${version.latest} ${$i18n.t('available!')})`
+											: $i18n.t('(latest)')}
+								</a>
+							{/if}
+						</div>
+
+						<button
+							class=" underline flex items-center space-x-1 text-xs text-gray-500 dark:text-gray-500"
+							on:click={() => {
+								showChangelog.set(true);
+							}}
+						>
+							<div>{$i18n.t("See what's new")}</div>
+						</button>
 					</div>
 
-					<button
-						class=" underline flex items-center space-x-1 text-xs text-gray-500 dark:text-gray-500"
-						on:click={() => {
-							showChangelog.set(true);
-						}}
-					>
-						<div>{$i18n.t("See what's new")}</div>
-					</button>
+					{#if $config?.features?.enable_version_update_check}
+						<button
+							class=" text-xs px-3 py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-850 dark:hover:bg-gray-800 transition rounded-lg font-medium"
+							on:click={() => {
+								checkForVersionUpdates();
+							}}
+						>
+							{$i18n.t('Check for updates')}
+						</button>
+					{/if}
 				</div>
-
-				{#if $config?.features?.enable_version_update_check}
-					<button
-						class=" text-xs px-3 py-1.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-850 dark:hover:bg-gray-800 transition rounded-lg font-medium"
-						on:click={() => {
-							checkForVersionUpdates();
-						}}
-					>
-						{$i18n.t('Check for updates')}
-					</button>
-				{/if}
 			</div>
-		</div>
+		{/if}
 
 		{#if ollamaVersion}
 			<hr class=" border-gray-100/30 dark:border-gray-850/30" />
