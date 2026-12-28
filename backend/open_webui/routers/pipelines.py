@@ -25,6 +25,7 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.routers.openai import get_all_models_responses
 
 from open_webui.utils.auth import get_admin_user
+from open_webui.utils.validate import build_safe_upstream_url, validate_url_path_segment
 
 log = logging.getLogger(__name__)
 
@@ -390,16 +391,23 @@ async def get_pipeline_valves(
     pipeline_id: str,
     user=Depends(get_admin_user),
 ):
+    try:
+        safe_pipeline_id = validate_url_path_segment(pipeline_id, 'pipeline_id')
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
     response = None
     try:
         url = request.app.state.config.OPENAI_API_BASE_URLS[urlIdx]
         key = request.app.state.config.OPENAI_API_KEYS[urlIdx]
+        target_url = build_safe_upstream_url(url, f'{safe_pipeline_id}/valves')
 
         async with aiohttp.ClientSession(trust_env=True) as session:
             async with session.get(
-                f'{url}/{pipeline_id}/valves',
+                target_url,
                 headers={'Authorization': f'Bearer {key}'},
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                allow_redirects=False,
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
@@ -431,16 +439,23 @@ async def get_pipeline_valves_spec(
     pipeline_id: str,
     user=Depends(get_admin_user),
 ):
+    try:
+        safe_pipeline_id = validate_url_path_segment(pipeline_id, 'pipeline_id')
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
     response = None
     try:
         url = request.app.state.config.OPENAI_API_BASE_URLS[urlIdx]
         key = request.app.state.config.OPENAI_API_KEYS[urlIdx]
+        target_url = build_safe_upstream_url(url, f'{safe_pipeline_id}/valves/spec')
 
         async with aiohttp.ClientSession(trust_env=True) as session:
             async with session.get(
-                f'{url}/{pipeline_id}/valves/spec',
+                target_url,
                 headers={'Authorization': f'Bearer {key}'},
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                allow_redirects=False,
             ) as response:
                 response.raise_for_status()
                 data = await response.json()
@@ -473,17 +488,24 @@ async def update_pipeline_valves(
     form_data: dict,
     user=Depends(get_admin_user),
 ):
+    try:
+        safe_pipeline_id = validate_url_path_segment(pipeline_id, 'pipeline_id')
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
     response = None
     try:
         url = request.app.state.config.OPENAI_API_BASE_URLS[urlIdx]
         key = request.app.state.config.OPENAI_API_KEYS[urlIdx]
+        target_url = build_safe_upstream_url(url, f'{safe_pipeline_id}/valves/update')
 
         async with aiohttp.ClientSession(trust_env=True) as session:
             async with session.post(
-                f'{url}/{pipeline_id}/valves/update',
+                target_url,
                 headers={'Authorization': f'Bearer {key}'},
                 json={**form_data},
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                allow_redirects=False,
             ) as response:
                 response.raise_for_status()
                 data = await response.json()

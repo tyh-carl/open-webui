@@ -18,6 +18,7 @@ from aiocache import cached
 import requests
 
 from open_webui.utils.headers import include_user_info_headers
+from open_webui.utils.validate import build_safe_upstream_url
 from open_webui.models.chats import Chats
 from open_webui.models.users import UserModel
 
@@ -215,6 +216,11 @@ async def verify_connection(form_data: ConnectionVerificationForm, user=Depends(
     url = form_data.url
     key = form_data.key
 
+    try:
+        target_url = build_safe_upstream_url(url, 'api/version')
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     async with aiohttp.ClientSession(
         trust_env=True,
         timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST),
@@ -228,9 +234,10 @@ async def verify_connection(form_data: ConnectionVerificationForm, user=Depends(
                 headers = include_user_info_headers(headers, user)
 
             async with session.get(
-                f'{url}/api/version',
+                target_url,
                 headers=headers,
                 ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                allow_redirects=False,
             ) as r:
                 if r.status != 200:
                     detail = f'HTTP Error: {r.status}'

@@ -8,6 +8,7 @@ from typing import Optional
 
 from open_webui.env import AIOHTTP_CLIENT_TIMEOUT
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.validate import build_safe_upstream_url, validate_url_path_segment
 from open_webui.config import get_config, save_config
 from open_webui.config import BannerModel
 
@@ -333,6 +334,12 @@ async def put_terminal_server_policy(
     if not base_url:
         raise HTTPException(status_code=400, detail='Terminal server URL is required')
 
+    try:
+        safe_policy_id = validate_url_path_segment(form_data.policy_id, 'policy_id')
+        policy_url = build_safe_upstream_url(base_url, f'api/v1/policies/{safe_policy_id}')
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     headers = {'Content-Type': 'application/json'}
     if form_data.auth_type == 'bearer' and form_data.key:
         headers['Authorization'] = f'Bearer {form_data.key}'
@@ -342,8 +349,9 @@ async def put_terminal_server_policy(
             trust_env=True,
             timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT),
         ) as session:
-            policy_url = f'{base_url}/api/v1/policies/{form_data.policy_id}'
-            async with session.put(policy_url, headers=headers, json=form_data.policy_data) as resp:
+            async with session.put(
+                policy_url, headers=headers, json=form_data.policy_data, allow_redirects=False
+            ) as resp:
                 if resp.ok:
                     return await resp.json()
                 detail = await resp.text()

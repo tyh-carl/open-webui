@@ -25,6 +25,7 @@ from open_webui.config import CACHE_DIR
 from open_webui.constants import ERROR_MESSAGES
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.validate import validate_outbound_url
 from pydantic import BaseModel, HttpUrl
 from open_webui.internal.db import get_session
 from sqlalchemy.orm import Session
@@ -102,6 +103,11 @@ async def load_function_from_url(request: Request, form_data: LoadUrlForm, user=
         raise HTTPException(status_code=400, detail='Please enter a valid URL')
 
     url = github_url_to_raw_url(url)
+    try:
+        url = validate_outbound_url(url, allowed_schemes=('https',), block_private_ips=True)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     url_parts = url.rstrip('/').split('/')
 
     file_name = url_parts[-1]
@@ -117,7 +123,9 @@ async def load_function_from_url(request: Request, form_data: LoadUrlForm, user=
         async with aiohttp.ClientSession(
             trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
         ) as session:
-            async with session.get(url, headers={'Content-Type': 'application/json'}) as resp:
+            async with session.get(
+                url, headers={'Content-Type': 'application/json'}, allow_redirects=False
+            ) as resp:
                 if resp.status != 200:
                     raise HTTPException(status_code=resp.status, detail='Failed to fetch the function')
                 data = await resp.text()
@@ -127,6 +135,8 @@ async def load_function_from_url(request: Request, form_data: LoadUrlForm, user=
             'name': function_name,
             'content': data,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f'Error importing function: {e}')
 

@@ -16,6 +16,11 @@ from starlette.background import BackgroundTask
 
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.access_control import has_connection_access
+from open_webui.utils.validate import (
+    build_safe_upstream_url,
+    validate_proxy_path,
+    validate_url_path_segment,
+)
 from open_webui.models.groups import Groups
 from open_webui.models.users import Users
 
@@ -90,19 +95,27 @@ async def proxy_terminal(
     if not base_url:
         return JSONResponse({'error': 'Terminal server URL not configured'}, status_code=503)
 
-    safe_path = _sanitize_proxy_path(path)
-    if safe_path is None:
+    try:
+        safe_path = validate_proxy_path(path)
+    except ValueError:
         return JSONResponse({'error': 'Invalid path'}, status_code=400)
-
-    target_url = f'{base_url}/{safe_path}'
 
     # Route through orchestrator policy endpoint if policy_id is set
     policy_id = connection.get('policy_id')
-    if policy_id:
-        target_url = f'{base_url}/p/{policy_id}/{safe_path}'
+    try:
+        if policy_id:
+            safe_policy_id = validate_url_path_segment(str(policy_id), 'policy_id')
+            upstream_path = f'p/{safe_policy_id}/{safe_path}'
+        else:
+            upstream_path = safe_path
 
-    if request.query_params:
-        target_url += f'?{request.query_params}'
+        target_url = build_safe_upstream_url(
+            base_url,
+            upstream_path,
+            query=str(request.query_params) if request.query_params else '',
+        )
+    except ValueError:
+        return JSONResponse({'error': 'Invalid upstream URL'}, status_code=400)
 
     headers = {'X-User-Id': user.id}
     cookies = {}
@@ -137,6 +150,7 @@ async def proxy_terminal(
             headers=headers,
             cookies=cookies,
             data=body or None,
+            allow_redirects=False,
         )
 
         upstream_content_type = upstream_response.headers.get('content-type', '')
@@ -266,12 +280,23 @@ async def ws_terminal(
 
     import urllib.parse
 
-    if policy_id:
-        upstream_url = f'{ws_base}/p/{policy_id}/api/terminals/{session_id}'
-    else:
-        upstream_url = f'{ws_base}/api/terminals/{session_id}'
-    if upstream_params:
-        upstream_url += f'?{urllib.parse.urlencode(upstream_params)}'
+    try:
+        safe_session_id = validate_url_path_segment(session_id, 'session_id')
+        if policy_id:
+            safe_policy_id = validate_url_path_segment(str(policy_id), 'policy_id')
+            ws_path = f'p/{safe_policy_id}/api/terminals/{safe_session_id}'
+        else:
+            ws_path = f'api/terminals/{safe_session_id}'
+
+        upstream_url = build_safe_upstream_url(
+            ws_base,
+            ws_path,
+            allowed_schemes=('ws', 'wss'),
+            query=urllib.parse.urlencode(upstream_params) if upstream_params else '',
+        )
+    except ValueError:
+        await ws.close(code=4000, reason='Invalid terminal session or server URL')
+        return
 
     session = aiohttp.ClientSession()
     try:

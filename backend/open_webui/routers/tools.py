@@ -30,6 +30,7 @@ from open_webui.utils.plugin import (
 )
 from open_webui.utils.tools import get_tool_specs
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from open_webui.utils.validate import validate_outbound_url
 from open_webui.utils.access_control import (
     has_permission,
     has_access,
@@ -260,6 +261,11 @@ async def load_tool_from_url(request: Request, form_data: LoadUrlForm, user=Depe
         raise HTTPException(status_code=400, detail='Please enter a valid URL')
 
     url = github_url_to_raw_url(url)
+    try:
+        url = validate_outbound_url(url, allowed_schemes=('https',), block_private_ips=True)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     url_parts = url.rstrip('/').split('/')
 
     file_name = url_parts[-1]
@@ -275,7 +281,9 @@ async def load_tool_from_url(request: Request, form_data: LoadUrlForm, user=Depe
         async with aiohttp.ClientSession(
             trust_env=True, timeout=aiohttp.ClientTimeout(total=AIOHTTP_CLIENT_TIMEOUT)
         ) as session:
-            async with session.get(url, headers={'Content-Type': 'application/json'}) as resp:
+            async with session.get(
+                url, headers={'Content-Type': 'application/json'}, allow_redirects=False
+            ) as resp:
                 if resp.status != 200:
                     raise HTTPException(status_code=resp.status, detail='Failed to fetch the tool')
                 data = await resp.text()
@@ -285,6 +293,8 @@ async def load_tool_from_url(request: Request, form_data: LoadUrlForm, user=Depe
             'name': tool_name,
             'content': data,
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f'Error importing tool: {e}')
 

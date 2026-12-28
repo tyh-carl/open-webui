@@ -43,6 +43,12 @@ from open_webui.env import (
 from open_webui.models.users import UserModel
 
 from open_webui.constants import ERROR_MESSAGES
+from open_webui.utils.validate import (
+    build_safe_upstream_url,
+    validate_outbound_url,
+    validate_proxy_path,
+    validate_url_path_segment,
+)
 
 
 from open_webui.utils.payload import (
@@ -646,7 +652,10 @@ async def verify_connection(
     form_data: ConnectionVerificationForm,
     user=Depends(get_admin_user),
 ):
-    url = form_data.url
+    try:
+        url = validate_outbound_url(form_data.url)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     key = form_data.key
 
     api_config = form_data.config or {}
@@ -665,11 +674,20 @@ async def verify_connection(
                     headers['api-key'] = key
 
                 api_version = api_config.get('api_version', '') or '2023-03-15-preview'
+                try:
+                    safe_api_version = validate_url_path_segment(api_version, 'api_version')
+                    target_url = build_safe_upstream_url(
+                        url, 'openai/models', query=f'api-version={safe_api_version}'
+                    )
+                except ValueError as e:
+                    raise HTTPException(status_code=400, detail=str(e))
+
                 async with session.get(
-                    url=f'{url}/openai/models?api-version={api_version}',
+                    url=target_url,
                     headers=headers,
                     cookies=cookies,
                     ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                    allow_redirects=False,
                 ) as r:
                     try:
                         response_data = await r.json()
@@ -691,11 +709,17 @@ async def verify_connection(
                     raise HTTPException(status_code=500, detail=result['error'])
                 return result
             else:
+                try:
+                    target_url = build_safe_upstream_url(url, 'models')
+                except ValueError as e:
+                    raise HTTPException(status_code=400, detail=str(e))
+
                 async with session.get(
-                    f'{url}/models',
+                    target_url,
                     headers=headers,
                     cookies=cookies,
                     ssl=AIOHTTP_CLIENT_SESSION_SSL,
+                    allow_redirects=False,
                 ) as r:
                     try:
                         response_data = await r.json()
@@ -1456,6 +1480,11 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
     streaming = False
 
     try:
+        safe_path = validate_proxy_path(path)
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Invalid path')
+
+    try:
         headers, cookies = await get_headers_and_cookies(request, url, key, api_config, user=user)
 
         if api_config.get('azure', False):
@@ -1472,9 +1501,10 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
             url, payload = convert_to_azure_payload(url, payload, api_version)
             body = json.dumps(payload).encode()
 
-            request_url = f'{url}/{path}?api-version={api_version}'
+            safe_api_version = validate_url_path_segment(api_version, 'api_version')
+            request_url = build_safe_upstream_url(url, safe_path, query=f'api-version={safe_api_version}')
         else:
-            request_url = f'{url}/{path}'
+            request_url = build_safe_upstream_url(url, safe_path)
 
         session = aiohttp.ClientSession(
             trust_env=True,
@@ -1487,6 +1517,7 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
             headers=headers,
             cookies=cookies,
             ssl=AIOHTTP_CLIENT_SESSION_SSL,
+            allow_redirects=False,
         )
 
         # Check if response is SSE
