@@ -43,6 +43,7 @@ from open_webui.env import (
 from open_webui.models.users import UserModel
 
 from open_webui.constants import ERROR_MESSAGES
+from open_webui.utils.sanitize import build_sanitized_error_response, validate_chat_messages
 from open_webui.utils.validate import (
     build_safe_upstream_url,
     validate_outbound_url,
@@ -1047,6 +1048,11 @@ async def generate_chat_completion(
     payload = {**form_data}
     metadata = payload.pop('metadata', None)
 
+    try:
+        validate_chat_messages(payload.get('messages'))
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Invalid message role')
+
     model_id = form_data.get('model')
     model_info = Models.get_model_by_id(model_id)
 
@@ -1220,10 +1226,12 @@ async def generate_chat_completion(
                 response = await r.text()
 
             if r.status >= 400:
-                if isinstance(response, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response)
+                return JSONResponse(
+                    status_code=r.status,
+                    content=build_sanitized_error_response(
+                        r.status, response, context='openai.chat_completions'
+                    ),
+                )
 
             # Convert Responses API result to simple format
             if is_responses and isinstance(response, dict):
@@ -1306,10 +1314,12 @@ async def embeddings(request: Request, form_data: dict, user):
                 response_data = await r.text()
 
             if r.status >= 400:
-                if isinstance(response_data, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response_data)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response_data)
+                return JSONResponse(
+                    status_code=r.status,
+                    content=build_sanitized_error_response(
+                        r.status, response_data, context='openai.embeddings'
+                    ),
+                )
 
             return response_data
     except Exception as e:
@@ -1422,10 +1432,12 @@ async def responses(
                 response_data = await r.text()
 
             if r.status >= 400:
-                if isinstance(response_data, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response_data)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response_data)
+                return JSONResponse(
+                    status_code=r.status,
+                    content=build_sanitized_error_response(
+                        r.status, response_data, context='openai.responses'
+                    ),
+                )
 
             return response_data
 
@@ -1535,10 +1547,12 @@ async def proxy(path: str, request: Request, user=Depends(get_verified_user)):
                 response_data = await r.text()
 
             if r.status >= 400:
-                if isinstance(response_data, (dict, list)):
-                    return JSONResponse(status_code=r.status, content=response_data)
-                else:
-                    return PlainTextResponse(status_code=r.status, content=response_data)
+                return JSONResponse(
+                    status_code=r.status,
+                    content=build_sanitized_error_response(
+                        r.status, response_data, context='openai.proxy'
+                    ),
+                )
 
             return response_data
 

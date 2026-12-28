@@ -551,7 +551,11 @@ from open_webui.utils.oauth import (
     OAuthClientInformationFull,
 )
 from open_webui.utils.security_headers import SecurityHeadersMiddleware
-from open_webui.utils.sanitize import sanitize_for_log
+from open_webui.utils.sanitize import (
+    sanitize_for_log,
+    sanitize_upstream_error,
+    validate_chat_messages,
+)
 from open_webui.utils.redis import get_redis_connection
 
 from open_webui.tasks import (
@@ -1642,6 +1646,14 @@ async def chat_completion(
     if not request.app.state.MODELS:
         await get_all_models(request, user=user)
 
+    try:
+        validate_chat_messages(form_data.get('messages'))
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Invalid message role',
+        )
+
     model_id = form_data.get('model', None)
     model_item = form_data.pop('model_item', {})
     tasks = form_data.pop('background_tasks', None)
@@ -1770,11 +1782,15 @@ async def chat_completion(
         request.state.metadata = metadata
         form_data['metadata'] = metadata
 
+    except HTTPException:
+        raise
     except Exception as e:
-        log.debug(f'Error processing chat metadata: {e}')
+        user_error, _ = sanitize_upstream_error(
+            status.HTTP_400_BAD_REQUEST, raw_error=e, context='chat.metadata'
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e),
+            detail=user_error,
         )
 
     async def process_chat(request, form_data, user, metadata, model):
@@ -1813,9 +1829,10 @@ async def chat_completion(
             finally:
                 raise  # re-raise to ensure proper task cancellation handling
         except Exception as e:
-            log.debug(f'Error processing chat payload: {e}')
+            err_status = e.status_code if isinstance(e, HTTPException) else status.HTTP_500_INTERNAL_SERVER_ERROR
+            user_error, _ = sanitize_upstream_error(err_status, raw_error=e, context='chat.process_chat')
             if metadata.get('chat_id') and metadata.get('message_id'):
-                # Update the chat message with the error
+                # Update the chat message with the sanitized error
                 try:
                     if not metadata['chat_id'].startswith('local:'):
                         Chats.upsert_message_to_chat_by_id_and_message_id(
@@ -1823,7 +1840,7 @@ async def chat_completion(
                             metadata['message_id'],
                             {
                                 'parentId': metadata.get('parent_message_id', None),
-                                'error': {'content': str(e)},
+                                'error': {'content': user_error},
                             },
                         )
 
@@ -1831,7 +1848,7 @@ async def chat_completion(
                     await event_emitter(
                         {
                             'type': 'chat:message:error',
-                            'data': {'error': {'content': str(e)}},
+                            'data': {'error': {'content': user_error}},
                         }
                     )
                     await event_emitter(
